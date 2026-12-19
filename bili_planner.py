@@ -68,6 +68,21 @@ def _int(value, default=0):
             return default
 
 
+def _has_space_bilibili_host(text):
+    """判断文本里的链接是否真的指向 space.bilibili.com（按 hostname，而非子串）。"""
+    for m in re.finditer(r"(?:https?://)?(?:[\w-]+\.)*space\.bilibili\.com[^\s]*", text):
+        candidate = m.group(0)
+        if "://" not in candidate:
+            candidate = "https://" + candidate
+        try:
+            host = (urllib.parse.urlsplit(candidate).hostname or "").lower()
+        except ValueError:
+            continue
+        if host == "space.bilibili.com" or host.endswith(".space.bilibili.com"):
+            return True
+    return False
+
+
 def parse_target(raw):
     """把用户输入解析成 {kind: video|series|season, ...}。"""
     if not isinstance(raw, str) or not raw.strip():
@@ -84,7 +99,7 @@ def parse_target(raw):
         kind = "season" if (m.group(3) or "series").lower() == "season" else "series"
         return {"kind": kind, "mid": _int(m.group(1)), "oid": _int(m.group(2))}
 
-    if "space.bilibili.com" in s:
+    if _has_space_bilibili_host(s):
         raise UnsupportedInput(
             "只支持 UP 主的「系列 / 合集」链接，例如 "
             "https://space.bilibili.com/431073645/lists/4495895?type=series"
